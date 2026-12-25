@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: demo-alerts
+  namespace: demo
+spec:
+  groups:
+    - name: demo.rules
+      rules:
+        - alert: PodImagePullFailing
+          expr: max by (namespace, pod, container) (kube_pod_container_status_waiting_reason{namespace="demo", reason=~"ImagePullBackOff|ErrImagePull"}) > 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.pod }} cannot pull its image"
+        - alert: PodCrashLooping
+          expr: max by (namespace, pod, container) (max_over_time(kube_pod_container_status_waiting_reason{namespace="demo", reason="CrashLoopBackOff"}[5m])) > 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.pod }} is crash looping"
