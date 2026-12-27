@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: healer
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: healer-data
+  namespace: healer
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: healer-backend
+  namespace: healer
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: healer-backend
+  template:
+    metadata:
+      labels:
+        app: healer-backend
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: api
+          image: healer-backend:0.1
+          imagePullPolicy: Never
+          env:
+            - name: DB_PATH
+              value: /data/incidents.db
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: healer-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: healer-backend
+  namespace: healer
+spec:
+  selector:
+    app: healer-backend
+  ports:
+    - port: 8000
+      targetPort: 8000

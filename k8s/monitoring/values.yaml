@@ -15,3 +15,21 @@ prometheus:
       requests:
         cpu: 100m
         memory: 400Mi
+alertmanager:
+  config:
+    route:
+      receiver: "null"
+      group_by: [namespace, alertname]
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 12h
+      routes:
+        - receiver: healer
+          matchers:
+            - alertname=~"PodImagePullFailing|PodCrashLooping"
+    receivers:
+      - name: "null"
+      - name: healer
+        webhook_configs:
+          - url: http://healer-backend.healer.svc:8000/webhook/alertmanager
+            send_resolved: true
