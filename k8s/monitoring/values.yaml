@@ -16,6 +16,8 @@ prometheus:
         cpu: 100m
         memory: 400Mi
 alertmanager:
+  alertmanagerSpec:
+    secrets: [healer-webhook]
   config:
     route:
       receiver: "null"
@@ -33,3 +35,7 @@ alertmanager:
         webhook_configs:
           - url: http://healer-backend.healer.svc:8000/webhook/alertmanager
             send_resolved: true
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/alertmanager/secrets/healer-webhook/token

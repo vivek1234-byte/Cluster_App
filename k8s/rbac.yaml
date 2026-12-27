@@ -30,3 +30,28 @@ roleRef:
   kind: Role
   name: healer-read
   apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: healer-fix
+  namespace: demo
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [podinfo]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: healer-fix
+  namespace: demo
+subjects:
+  - kind: ServiceAccount
+    name: healer-backend
+    namespace: healer
+roleRef:
+  kind: Role
+  name: healer-fix
+  apiGroup: rbac.authorization.k8s.io

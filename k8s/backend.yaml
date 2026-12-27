@@ -36,7 +36,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: api
-          image: healer-backend:0.3
+          image: healer-backend:0.5
           imagePullPolicy: Never
           envFrom:
             - secretRef:
@@ -44,6 +44,8 @@ spec:
           env:
             - name: DB_PATH
               value: /data/incidents.db
+            - name: LLM_FALLBACK_MODEL
+              value: gemini-3.8-flash
           ports:
             - containerPort: 8000
           readinessProbe:

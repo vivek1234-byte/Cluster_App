@@ -1,13 +1,16 @@
 import json
+import logging
 import os
 from typing import Literal
 
 from kubernetes import client as k8s
 from kubernetes import config
-from openai import OpenAI
+from openai import APIConnectionError, InternalServerError, OpenAI, RateLimitError
 from pydantic import BaseModel, ValidationError
 
 MAX_TURNS = 10
+UNAVAILABLE = (APIConnectionError, InternalServerError, RateLimitError)
+log = logging.getLogger("uvicorn.error")
 
 SYSTEM = """You diagnose Kubernetes incidents. Use the read-only tools to find
 the root cause of the alert, then call submit_diagnosis exactly once.
@@ -165,12 +168,27 @@ def run_tool(reader, name, arguments):
 
 
 def diagnose(incident):
+    """Try the main model, then the fallback if the first is unavailable."""
     load_cluster_config()
+    models = [os.environ["LLM_MODEL"]]
+    fallback = os.getenv("LLM_FALLBACK_MODEL")
+    if fallback and fallback not in models:
+        models.append(fallback)
+    for model in models[:-1]:
+        try:
+            return diagnose_with(model, incident)
+        except UNAVAILABLE as e:
+            log.warning("%s unavailable (%s), trying the next model", model, type(e).__name__)
+    return diagnose_with(models[-1], incident)
+
+
+def diagnose_with(model, incident):
     reader = ClusterReader(incident["namespace"])
     llm = OpenAI(
         api_key=os.environ["LLM_API_KEY"],
         base_url=os.environ["LLM_BASE_URL"],
-        max_retries=5,
+        timeout=60,
+        max_retries=1,
     )
     alert = {k: incident[k] for k in ("alertname", "namespace", "pod", "summary", "started_at")}
     messages = [
@@ -180,7 +198,7 @@ def diagnose(incident):
 
     for _ in range(MAX_TURNS):
         response = llm.chat.completions.create(
-            model=os.environ["LLM_MODEL"], messages=messages, tools=TOOLS
+            model=model, messages=messages, tools=TOOLS
         )
         message = response.choices[0].message
         # Send the reply back complete: Gemini attaches extra data to its tool calls.
