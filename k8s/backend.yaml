@@ -31,12 +31,16 @@ spec:
       labels:
         app: healer-backend
     spec:
+      serviceAccountName: healer-backend
       securityContext:
         fsGroup: 1000
       containers:
         - name: api
-          image: healer-backend:0.1
+          image: healer-backend:0.3
           imagePullPolicy: Never
+          envFrom:
+            - secretRef:
+                name: llm
           env:
             - name: DB_PATH
               value: /data/incidents.db
